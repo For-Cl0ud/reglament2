@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регламенты упаковки</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 10px;
+            background: #e206b2a9;
+            line-height: 1.4;
+        }
+        
+        .container {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        #search {
+            width: 100%;
+            padding: 12px 15px;
+            margin-bottom: 15px;
+            border: 1px solid #ffffffd8;
+            border-radius: 4px;
+            font-size: 16px; /* Увеличиваем для удобства на мобильных */
+        }
+        
+        .table-container {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch; /* Плавная прокрутка на iOS */
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.589);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px; /* Минимальная ширина для таблицы */
+        }
+        
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px 8px;
+            text-align: left;
+            word-wrap: break-word;
+        }
+        
+        th {
+            background: #f0f0f0;
+            position: sticky;
+            top: 0;
+            font-weight: 600;
+        }
+        
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        
+        /* Стили для мобильных устройств */
+        @media (max-width: 768px) {
+            body {
+                padding: 5px;
+            }
+            
+            h1 {
+                font-size: 1.3rem;
+                margin-bottom: 10px;
+            }
+            
+            #search {
+                padding: 10px 12px;
+                margin-bottom: 10px;
+            }
+            
+            th, td {
+                padding: 8px 6px;
+                font-size: 14px;
+            }
+            
+            th {
+                font-size: 14px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            th, td {
+                padding: 6px 4px;
+                font-size: 13px;
+            }
+            
+            th {
+                font-size: 13px;
+            }
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+        
+        .no-results {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Регламенты упаковки</h1>
+        <input type="text" id="search" placeholder="Поиск по товару или категории...">
+        <div class="table-container">
+            <table id="packaging-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Тип упаковки</th>
+                        <th>Название товара</th>
+                        <th>Категория</th>
+                        <th>Описание упаковки</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body">
+                    <tr>
+                        <td colspan="5" class="loading">Загрузка данных...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div id="no-results" class="no-results">Ничего не найдено</div>
+    </div>
+    <script>
+        // Функция для загрузки данных
+        async function loadData() {
+            try {
+                const response = await fetch('reglament.csv');
+                if (!response.ok) {
+                    throw new Error('Ошибка загрузки данных');
+                }
+                
+                const csvText = await response.text();
+                const rows = csvText.split('\n').slice(1); // пропускаем заголовок
+                const tbody = document.getElementById('table-body');
+                
+                // Очищаем таблицу
+                tbody.innerHTML = '';
+                
+                // Обрабатываем каждую строку
+                rows.forEach(row => {
+                    if (row.trim() === '') return; // Пропускаем пустые строки
+                    
+                    const cols = row.split(',');
+                    if (cols.length < 5) return;
+                    
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${cols[0] || ''}</td>
+                        <td>${cols[1] || ''}</td>
+                        <td>${cols[2] || ''}</td>
+                        <td>${cols[3] || ''}</td>
+                        <td>${cols[4] || ''}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+                
+                // Если нет данных
+                if (tbody.children.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="loading">Нет данных для отображения</td></tr>';
+                }
+                
+            } catch (error) {
+                console.error('Ошибка загрузки данных:', error);
+                const tbody = document.getElementById('table-body');
+                tbody.innerHTML = '<tr><td colspan="5" class="loading">Ошибка загрузки данных</td></tr>';
+            }
+        }
+        
+        // Функция для поиска
+        function setupSearch() {
+            const searchInput = document.getElementById('search');
+            const noResults = document.getElementById('no-results');
+            
+            searchInput.addEventListener('input', function(e) {
+                const searchTerm = e.target.value.toLowerCase().trim();
+                const rows = document.querySelectorAll('#table-body tr');
+                let visibleCount = 0;
+                
+                rows.forEach(row => {
+                    if (row.querySelector('.loading')) return;
+                    
+                    const text = row.textContent.toLowerCase();
+                    const isVisible = text.includes(searchTerm);
+                    
+                    row.style.display = isVisible ? '' : 'none';
+                    if (isVisible) visibleCount++;
+                });
+                
+                // Показываем/скрываем сообщение о пустом результате
+                noResults.style.display = (visibleCount === 0 && searchTerm !== '') ? 'block' : 'none';
+            });
+        }
+        
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+            setupSearch();
+        });
+    </script>
+</body>
+</html>
